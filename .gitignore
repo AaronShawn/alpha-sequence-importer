@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build
+dist/
+*.zip
+
+# Test artifacts
+tests/assets/
+tests/assets_dl/
+*.ffprobe.json
+
+# OS / IDE
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

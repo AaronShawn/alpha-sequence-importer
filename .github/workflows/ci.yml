@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Blender ${{ matrix.blender }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - blender: "4.5.13"
+            dir: "Blender4.5"
+          - blender: "5.2.1"
+            dir: "Blender5.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-${{ matrix.blender }}
+
+      - name: Download Blender ${{ matrix.blender }}
+        run: |
+          mkdir -p ~/blender
+          cd ~/blender
+          f="blender-${{ matrix.blender }}-linux-x64.tar.xz"
+          if [ ! -d "blender-${{ matrix.blender }}-linux-x64" ]; then
+            curl -L --retry 3 -o "$f" "https://download.blender.org/release/${{ matrix.dir }}/$f"
+            tar -xf "$f"
+          fi
+
+      - name: Generate test assets
+        run: |
+          B=~/blender/blender-${{ matrix.blender }}-linux-x64/blender
+          $B -b --factory-startup --python tests/assets_gen.py
+          python3 tests/ffmpeg_gen.py
+
+      - name: Run test suite
+        run: |
+          B=~/blender/blender-${{ matrix.blender }}-linux-x64/blender
+          $B -b --factory-startup --python tests/run_tests.py -- --assets tests/assets
+
+      - name: Build zip
+        run: python3 tools/build.py
+
+      - name: Validate extension manifest
+        if: matrix.blender == '5.2.1'
+        run: |
+          B=~/blender/blender-${{ matrix.blender }}-linux-x64/blender
+          $B -c extension validate dist/*.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha_sequence_importer-${{ matrix.blender }}
+          path: dist/*.zip

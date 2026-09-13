@@ -1,0 +1,27 @@
+schema_version = "1.0.0"
+
+id = "alpha_sequence_importer"
+version = "1.0.0"
+name = "Alpha Sequence Importer"
+tagline = "Import transparent PNG sequences & alpha videos as planes"
+maintainer = "Alpha Sequence Importer Contributors"
+type = "add-on"
+
+tags = ["Import-Export", "Scene"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Read PNG/EXR/TIFF sequences and video files from disk"
+
+[build]
+paths_exclude_pattern = [
+    "__pycache__/",
+    ".*",
+    "*.zip",
+    "tests/",
+    "tools/",
+    "docs/",
+]
