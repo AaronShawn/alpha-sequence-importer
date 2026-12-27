@@ -50,18 +50,3 @@ jobs:
         run: |
           B=~/blender/blender-${{ matrix.blender }}-linux-x64/blender
           $B -b --factory-startup --python tests/run_tests.py -- --assets tests/assets
-
-      - name: Build zip
-        run: python3 tools/build.py
-
-      - name: Validate extension manifest
-        if: matrix.blender == '5.2.1'
-        run: |
-          B=~/blender/blender-${{ matrix.blender }}-linux-x64/blender
-          $B -c extension validate dist/*.zip
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpha_sequence_importer-${{ matrix.blender }}
-          path: dist/*.zip

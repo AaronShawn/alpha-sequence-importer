@@ -197,7 +197,7 @@ def _import_one(context, scene, entry, opts, report, collection, cursor,
                        orientation='CAMERA' if use_camera_orient else opts["orientation"],
                        location=location,
                        camera=camera if use_camera_orient else None,
-                       origin='BOTTOM')
+                       origin=plane_origin(use_camera_orient, use_fit, opts))
     obj.data.materials.append(mat)
     link_object(context, obj, collection)
     set_object_shadow(obj, opts["cast_shadow"])
@@ -226,6 +226,13 @@ def _import_one(context, scene, entry, opts, report, collection, cursor,
         _add_vse_image_strip(scene, entry, opts, report)
     report.objects.append(obj)
     return obj, width
+
+
+def plane_origin(use_camera_orient, use_fit, opts):
+    """网格锚点: 普通竖立/平铺用底边中点(立在光标上), 面向相机/适配视野/朝向相机时用中心。"""
+    if use_camera_orient or use_fit or opts.get("billboard"):
+        return 'CENTER'
+    return 'BOTTOM'
 
 
 def _plane_size_placement(opts, size, cursor, camera, use_camera_orient, use_fit):
@@ -314,7 +321,7 @@ def _import_video(context, scene, entry, opts, report, collection, cursor,
                        orientation='CAMERA' if use_camera_orient else opts["orientation"],
                        location=location,
                        camera=camera if use_camera_orient else None,
-                       origin='BOTTOM')
+                       origin=plane_origin(use_camera_orient, use_fit, opts))
     obj.data.materials.append(mat)
     link_object(context, obj, collection)
     set_object_shadow(obj, opts["cast_shadow"])

@@ -161,9 +161,42 @@ def scan_folder(directory, import_stills=False, max_files=5000):
     return entries, notes
 
 
-def entries_from_selection(directory, filenames):
-    """选择模式: 仅处理选中的文件。"""
-    return group_files(directory, filenames)
+def entries_from_selection(directory, filenames, expand_single=True):
+    """选择模式: 仅处理选中的文件。
+
+    expand_single: 只选中序列中的一帧时(README 承诺"选任意一帧即可"),
+    自动把同目录下同前缀/同后缀/同扩展名的编号兄弟帧一并纳入; 这样单帧选择
+    得到的是完整序列而不是一张静态平面(STILL)。
+    """
+    names = list(filenames)
+    notes = []
+    if expand_single:
+        selected = {n.lower() for n in names}
+        try:
+            all_names = os.listdir(directory)
+        except OSError:
+            all_names = []
+        added = []
+        for fn in names:
+            pre, num, pad, suf, ext = parse_name(fn)
+            if num is None or _classify_ext(ext) != 'IMAGE':
+                continue
+            for cand in all_names:
+                if cand.lower() in selected:
+                    continue
+                cpre, cnum, cpad, csuf, cext = parse_name(cand)
+                if (cnum is not None and cpre == pre and cext.lower() == ext.lower()
+                        and csuf.lower() == suf.lower()):
+                    if cand not in added:
+                        added.append(cand)
+        if added:
+            names.extend(sorted(added, key=natural_key))
+            pre, _num, _pad, suf, _ext = parse_name(names[0])
+            notes.append(('WARNING', "只选中了序列 [%s] 的 1 帧，已自动补齐同目录的其它 %d 帧" %
+                          (_name_hint(pre, suf, "sequence"), len(added))))
+    entries, notes2 = group_files(directory, names)
+    notes.extend(notes2)
+    return entries, notes
 
 
 def validate_entry(entry):

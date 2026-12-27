@@ -32,12 +32,22 @@ def probe_video(path, ffprobe_path=None, use_movieclip=True):
 
     ff = _probe_ffprobe(path, ffprobe_path)
     if ff:
-        # ffprobe 的 avg/r 帧率最准确
-        for k in ("fps", "width", "height", "frames"):
+        # 帧率优先级: ffprobe 的 avg_frame_rate 最准; 它缺失时(如合成 GIF avg=0/0,
+        # ffprobe 的 r_frame_rate 只是时基回退值 100/1)不能覆盖容器嗅探的结果。
+        ff_fps = ff.get("fps_avg")
+        if ff_fps is None and info["fps"] is None:
+            ff_fps = ff.get("fps_r")
+        if ff_fps is not None:
+            info["fps"] = ff_fps
+        for k in ("width", "height", "frames"):
             if ff.get(k) is not None:
                 info[k] = ff[k]
-        info["codec"] = ff.get("codec_name") or info["codec"]
-        if ff.get("pix_fmt_alpha") is not None:
+        # 保留嗅探到的 fourcc(信息更具体, 如 ap4h = ProRes 4444), 没有时用 ffprobe 的编码名
+        info["codec"] = info["codec"] or ff.get("codec_name")
+        if ff.get("alpha_mode_tag"):
+            info["has_alpha"] = "yes"  # VP9/AV1 WebM: 附加块 alpha 由 tags.alpha_mode=1 确证
+        elif ff.get("pix_fmt_alpha") is not None and info["has_alpha"] != "binary":
+            # GIF 的 binary(1 位透明)由容器嗅探确定, 不能被 ffprobe 的 pix_fmt 'bgra' 覆盖成 yes
             info["has_alpha"] = "yes" if ff["pix_fmt_alpha"] else "no"
         info["src"] = (info.get("src") or "") + "+ffprobe"
 
@@ -137,6 +147,14 @@ def _sniff_mp4(path):
             mdia = _find_box(f, off, bend, b"mdia")
             if not mdia:
                 continue
+            # 只看视频轨(handler=vide): 音频(soun)/时间码(tmcd)等轨也有 mdhd/stts/stsz,
+            # 若排在视频轨前面(QuickTime 常见)会被误当视频, 得到 fps≈0.16 / frames=1 的错误结果。
+            hdlr = _find_box(f, mdia[0], mdia[1], b"hdlr")
+            if hdlr:
+                f.seek(hdlr[0])
+                htype = f.read(12)[8:12]
+                if htype != b"vide":
+                    continue
             # mdhd -> timescale
             timescale = None
             mdhd = _find_box(f, mdia[0], mdia[1], b"mdhd")
@@ -176,16 +194,17 @@ def _sniff_mp4(path):
                     samples = struct.unpack(">I", data[4:8])[0]
             # stsd -> codec fourcc + width/height
             # stsd 载荷: [版本标志4][entry_count4][entry: size4 + fourcc4 + SampleEntry...]
-            # VisualSampleEntry: body=entry+8(预定义/保留字段10字节后) -> width 在载荷+34
+            # VisualSampleEntry: entry 起点 + 8(预留6+data_ref2) + 16(pre_defined 2 + reserved 2 + pre_defined[3] 12)
+            # -> width/height 在载荷偏移 40/42(旧实现读 34 读到的是预留字段, 结果恒为 0 或垃圾)
             stsd = _find_box(f, stbl[0], stbl[1], b"stsd")
             if stsd:
                 f.seek(stsd[0])
-                data = f.read(44)
+                data = f.read(48)
                 if len(data) >= 16:
                     fourcc = data[12:16].decode("latin1").strip()
                     out["codec"] = fourcc
-                    if len(data) >= 38:
-                        w, h = struct.unpack(">HH", data[34:38])
+                    if len(data) >= 44:
+                        w, h = struct.unpack(">HH", data[40:44])
                         if w and h:
                             out["width"], out["height"] = w, h
             if samples and total_ticks:
@@ -319,6 +338,7 @@ def _sniff_gif(path):
             return None
         w, h = struct.unpack("<HH", head[6:10])
         out["width"], out["height"] = w, h
+        out["has_alpha"] = "binary"  # GIF 只有 1 位透明
         delay_sum, n_frames = 0, 0
         first_delay = None
         # 扫描块找 GCE(0x21F904), 统计帧数; 上限 8MB 防御超大文件
@@ -385,7 +405,7 @@ def _probe_ffprobe(path, ffprobe_path=None):
     if not ffprobe_path or not os.path.exists(ffprobe_path):
         return None
     try:
-        cmd = [ffprobe_path, "-v", "quiet", "-print_format", "json",
+        cmd = [ffprobe_path, "-v", "quiet", "-print_format", "json", "-select_streams", "v:0",
                "-show_format", "-show_streams", path]
         res = subprocess.run(cmd, capture_output=True, timeout=15)
         data = json.loads(res.stdout.decode("utf-8", "ignore"))
@@ -399,6 +419,7 @@ def _probe_ffprobe(path, ffprobe_path=None):
     if not vstream:
         return None
     out = {"src": "ffprobe"}
+
     def _rate(s):
         try:
             num, den = s.split("/")
@@ -408,11 +429,17 @@ def _probe_ffprobe(path, ffprobe_path=None):
         except Exception:
             return None
         return None
-    out["fps"] = _rate(vstream.get("avg_frame_rate", "0/0")) or _rate(vstream.get("r_frame_rate", "0/0"))
+
+    out["fps_avg"] = _rate(vstream.get("avg_frame_rate", "0/0"))
+    out["fps_r"] = _rate(vstream.get("r_frame_rate", "0/0"))
+    out["fps"] = out["fps_avg"] or out["fps_r"]
     out["width"] = vstream.get("width")
     out["height"] = vstream.get("height")
     out["frames"] = int(vstream["nb_frames"]) if str(vstream.get("nb_frames", "")).isdigit() else None
     out["codec_name"] = vstream.get("codec_name")
+    tags = vstream.get("tags") or {}
+    if str(tags.get("alpha_mode", "")).strip() == "1":
+        out["alpha_mode_tag"] = True  # WebM VP9/AV1 带 alpha 的权威标记
     pix = (vstream.get("pix_fmt") or "").lower()
     if pix:
         out["pix_fmt_alpha"] = any(k in pix for k in consts.PIXFMT_ALPHA_KEYWORDS)

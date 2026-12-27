@@ -35,7 +35,7 @@ import bpy
 bl_info = {
     "name": "Alpha Sequence Importer",
     "author": "Alpha Sequence Importer Contributors",
-    "version": (1, 0, 0),
+    "version": (1, 0, 1),
     "blender": (3, 6, 0),
     "location": "3D 视口 N 面板 'Alpha Import' / File > Import / Add 菜单",
     "description": "One-click import of transparent PNG sequences and alpha videos "

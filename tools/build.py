@@ -21,7 +21,19 @@ PKG = "alpha_sequence_importer"
 def read_version():
     init = open(os.path.join(ROOT, PKG, "__init__.py"), encoding="utf-8").read()
     m = re.search(r'"version":\s*\((\d+),\s*(\d+),\s*(\d+)\)', init)
-    return ".".join(m.groups()) if m else "0.0.0"
+    if not m:
+        raise SystemExit("cannot find bl_info version in %s/__init__.py" % PKG)
+    version = ".".join(m.groups())
+    # 扩展清单里的版本必须与 bl_info 一致, 否则 Blender 4.2+ 安装后版本显示/升级判断会错位
+    manifest = open(os.path.join(ROOT, "blender_manifest.toml"), encoding="utf-8").read()
+    mm = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)
+    if not mm:
+        raise SystemExit("cannot find version in blender_manifest.toml")
+    if mm.group(1) != version:
+        raise SystemExit(
+            "version mismatch: bl_info=%s vs blender_manifest.toml=%s" % (version, mm.group(1))
+        )
+    return version
 
 
 def iter_pkg():

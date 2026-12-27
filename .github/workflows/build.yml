@@ -1,0 +1,78 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build add-on zips
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build zips
+        id: build
+        run: |
+          python tools/build.py --out dist
+          python tools/verify_dist.py dist
+          VERSION=$(python -c "import re; s=open('blender_manifest.toml', encoding='utf-8').read(); print(re.search(r'^version\s*=\s*\"([^\"]+)\"', s, re.M).group(1))")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match manifest version $VERSION"
+              exit 1
+            fi
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-5.2.1
+
+      - name: Download Blender 5.2.1 LTS
+        run: |
+          mkdir -p ~/blender
+          cd ~/blender
+          f="blender-5.2.1-linux-x64.tar.xz"
+          if [ ! -d "blender-5.2.1-linux-x64" ]; then
+            curl -L --retry 3 -o "$f" "https://download.blender.org/release/Blender5.2/$f"
+            tar -xf "$f"
+          fi
+
+      - name: Validate extension package (Blender 5.2.1)
+        run: |
+          B=~/blender/blender-5.2.1-linux-x64/blender
+          $B --command extension validate "dist/alpha_sequence_importer-${{ steps.build.outputs.version }}.zip"
+
+      - name: Upload zips as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha_sequence_importer-${{ steps.build.outputs.version }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.build.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.zip --title "v${{ steps.build.outputs.version }}" --generate-notes --verify-tag
+          fi

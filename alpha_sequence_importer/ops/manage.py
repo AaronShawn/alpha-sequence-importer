@@ -75,7 +75,11 @@ class ASIMP_OT_set_plane_start(Operator):
                 old_start = tex.image_user.frame_start
                 delta = frame - old_start
                 tex.image_user.frame_start = frame
-                tex.image_user.frame_offset -= delta
+                # 序列: 偏移跟着改, 保持"首帧文件编号"映射不变;
+                # 视频: 索引 = 帧 - frame_start + frame_offset, offset 必须保持 0,
+                #       否则(旧实现)会得到负偏移, 视频被冻结在首帧。
+                if tex.image is None or tex.image.source != 'MOVIE':
+                    tex.image_user.frame_offset -= delta
                 info = obj.get("asimp")
                 if info is not None:
                     try:

@@ -75,9 +75,12 @@ def build_material(name, image, has_alpha, preset='UNLIT',
             light_path.location = (150, 260)
             mix2 = nodes.new("ShaderNodeMixShader")
             mix2.location = (450, 120)
+            # MixShader: result = (1-Fac)*input[1] + Fac*input[2]。
+            # Fac = Is Camera Ray: 相机光线(1) 取 input[2] 正常着色; 其它光线(0) 取 input[1] 全透明。
+            # 旧实现两输入接反, 导致平面只对非相机光线可见(相机里反而消失)。
             links.new(light_path.outputs["Is Camera Ray"], mix2.inputs["Fac"])
-            links.new(mix.outputs["Shader"], mix2.inputs[1])
-            links.new(transparent.outputs["BSDF"], mix2.inputs[2])
+            links.new(transparent.outputs["BSDF"], mix2.inputs[1])
+            links.new(mix.outputs["Shader"], mix2.inputs[2])
             links.new(mix2.outputs["Shader"], out.inputs["Surface"])
 
         set_material_transparency(mat, "BLEND")

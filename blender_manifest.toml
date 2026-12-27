@@ -1,7 +1,7 @@
-schema_version = "1.0.0"
+schema_version = "1.0.1"
 
 id = "alpha_sequence_importer"
-version = "1.0.0"
+version = "1.0.1"
 name = "Alpha Sequence Importer"
 tagline = "Import transparent PNG sequences & alpha videos as planes"
 maintainer = "Alpha Sequence Importer Contributors"

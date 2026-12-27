@@ -29,6 +29,10 @@ class ASIMP_Options:
     folder_import_stills: BoolProperty(
         name="Include Single Images", default=False,
         description="Folder mode: also import single images (not numbered sequences) as still planes")
+    auto_expand_sequence: BoolProperty(
+        name="Expand Single Frame to Sequence", default=True,
+        description="When only one frame of a numbered sequence is selected, pull in its sibling frames "
+                    "from the same folder instead of importing a static still")
     start_frame: IntProperty(
         name="Start Frame", default=1, min=-100000, soft_min=1,
         description="Timeline frame where frame #1 of the sequence/video starts")
@@ -114,7 +118,9 @@ def _opts_from_operator(op, context):
     opts["force_reload"] = op.force_reload
     opts["folder_import_stills"] = op.folder_import_stills
     try:
-        prefs = context.preferences.addons.get(__package__)
+        # __package__ 在本模块里是 "alpha_sequence_importer.ops", 插件偏好注册键是顶层包名
+        addon_id = __package__.partition('.')[0] or __package__
+        prefs = context.preferences.addons.get(addon_id)
         if prefs is not None and prefs.preferences:
             opts["ffprobe_path"] = prefs.preferences.ffprobe_path or None
     except Exception:
@@ -148,6 +154,8 @@ class ASIMP_OT_import_alpha_sequence(Operator, ImportHelper, ASIMP_Options):
         layout.prop(self, "source_mode", text="")
         if self.source_mode == 'FOLDER':
             layout.prop(self, "folder_import_stills")
+        else:
+            layout.prop(self, "auto_expand_sequence")
 
         def section(label):
             box = layout.box()
@@ -204,7 +212,8 @@ class ASIMP_OT_import_alpha_sequence(Operator, ImportHelper, ASIMP_Options):
             if not names:
                 self.report({'ERROR'}, "No files selected")
                 return {'CANCELLED'}
-            entries, notes = seqscan.entries_from_selection(directory, names)
+            entries, notes = seqscan.entries_from_selection(
+                directory, names, expand_single=self.auto_expand_sequence)
 
         if not entries:
             for _level, msg in notes:

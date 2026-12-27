@@ -58,6 +58,9 @@ CODEC_LABEL = {
     "hev1": "H.265/HEVC", "mp4v": "MPEG-4 Part 2", "ap4h": "ProRes 4444",
     "ap4x": "ProRes 4444 XQ", "apcn": "ProRes 422", "qtrle": "QuickTime Animation (RLE)",
     "png ": "PNG-in-MOV", "vp09": "VP9", "vp08": "VP8", "av01": "AV1",
+    # ffprobe 的 codec_name(容器嗅探缺 fourcc 时使用)
+    "h264": "H.264/AVC", "hevc": "H.265/HEVC", "prores": "ProRes",
+    "vp9": "VP9", "vp8": "VP8", "av1": "AV1", "gif": "GIF", "apng": "APNG",
 }
 
 # FFmpeg pix_fmt 含 alpha 的判定：像素格式名含这些关键字即认为带 alpha

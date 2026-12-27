@@ -101,13 +101,13 @@ def setup_render(sc, res=32):
     sc.render.film_transparent = True
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'
-    # 插件默认生成竖立平面(面朝 -Y, 原点在底边, 2m 高时中心在 z=0), 相机平视其中心
+    # 插件默认生成竖立平面(面朝 -Y, 原点在底边中心 -> 2m 高时 z∈[0,2], 中心在 z=1), 相机平视其中心
     cam_data = bpy.data.cameras.new("testcam")
     cam_data.type = 'ORTHO'
     cam_data.ortho_scale = 2.0
     import math
     cam = bpy.data.objects.new("testcam", cam_data)
-    cam.location = (0, -3, 0)
+    cam.location = (0, -3, 1.0)
     cam.rotation_euler = (math.radians(90), 0, 0)
     sc.collection.objects.link(cam)
     sc.camera = cam
@@ -537,7 +537,7 @@ def t19_billboard(A):
     entries, _ = a.seqscan.entries_from_selection(d, sorted(os.listdir(d)))
     report = direct_import(entries, {"billboard": True})
     cons = report.objects[0].constraints
-    assert_true(any(c.type == 'TRACK_TO' and c.track_axis == 'TRACK_NEGATIVE_Y'
+    assert_true(any(c.type == 'TRACK_TO' and c.track_axis == 'TRACK_NEGATIVE_Y' and c.up_axis == 'UP_Z'
                     for c in cons), "track-to constraint: %s" % [c.type for c in cons])
 
 

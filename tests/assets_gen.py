@@ -92,6 +92,9 @@ def setup_render_scene():
 
 
 def render_video(sc, filepath, fmt, codec, extra=None, rgba=True):
+    # Blender 5.2+: image_settings.media_type 需先切到 VIDEO, 否则 file_format 枚举里没有 FFMPEG
+    if hasattr(sc.render.image_settings, "media_type"):
+        sc.render.image_settings.media_type = 'VIDEO'
     sc.render.image_settings.file_format = 'FFMPEG'
     # 4.5+: render.ffmpeg(F FmpegSettings).format/codec; <=4.4: render.ffmpeg_format
     if hasattr(sc.render, "ffmpeg") and hasattr(sc.render.ffmpeg, "format"):

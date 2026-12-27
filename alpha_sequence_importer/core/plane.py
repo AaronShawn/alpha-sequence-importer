@@ -18,7 +18,11 @@ _UVS = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
 
 def create_plane(name, width, height, orientation='STANDING',
                  location=(0, 0, 0), camera=None, origin='CENTER'):
-    """创建带 UV 的平面网格对象(未链接到场景)。origin 仅影响竖立模式的锚点。"""
+    """创建带 UV 的平面网格对象(未链接到场景)。
+
+    竖立模式的网格基准坐标 z ∈ [0, h](底边在 z=0):
+    origin='BOTTOM' 保持底边中点为原点(立牌), origin='CENTER' 下移 h/2 让中心为原点。
+    """
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
 
@@ -31,8 +35,8 @@ def create_plane(name, width, height, orientation='STANDING',
     else:
         # XZ 竖立, 面朝 -Y
         raw = [mathutils.Vector((v.x * sx, 0.0, v.z * sy)) for v in _VERTS]
-        if origin == 'BOTTOM':
-            # 底边中心为原点(角色立牌常用)
+        if origin == 'CENTER':
+            # 底边已在 z=0; CENTER 时整体下移半高, 让中心落在 location 上
             for v in raw:
                 v.z -= sy * 0.5
 
@@ -80,9 +84,12 @@ def camera_placement(camera, width, height, distance, fit=False, margin=1.0):
 
 
 def apply_billboard(obj, camera):
-    """始终朝向相机。平面法线为局部 -Y, 故用 TRACK_NEGATIVE_Y。"""
+    """始终朝向相机。平面法线为局部 -Y, 图像上方为局部 +Z, 故 up_axis 必须用 UP_Z。
+
+    旧实现写 UP_Y 与 TRACK_NEGATIVE_Y 轴向冲突, 约束退化为不旋转(相机偏离正前方时平面不跟随)。
+    """
     con = obj.constraints.new('TRACK_TO')
     con.target = camera
     con.track_axis = 'TRACK_NEGATIVE_Y'
-    con.up_axis = 'UP_Y'
+    con.up_axis = 'UP_Z'
     return con

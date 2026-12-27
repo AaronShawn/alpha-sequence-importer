@@ -164,19 +164,26 @@ def active_camera(context):
     return None
 
 
-def camera_frame_size(cam_obj, distance):
-    """返回在指定距离处铺满相机视野的 (width, height)。"""
+def camera_frame_size(cam_obj, distance, scene=None):
+    """返回在指定距离处铺满相机视野的 (width, height)。
+
+    用"渲染分辨率(含像素宽高比)"算画幅, 而不是 sensor_width/sensor_height:
+    sensor_fit=AUTO 时 camera.angle 对应渲染画幅的较长边, 用 36x24 估高在 16:9 下会高估 18%。
+    """
     cam = cam_obj.data
-    sensor_w = getattr(cam, "sensor_width", 36.0) or 36.0
-    sensor_h = getattr(cam, "sensor_height", 24.0) or 24.0
-    fit = getattr(cam, "sensor_fit", 'AUTO')
     angle = cam.angle
-    if fit == 'VERTICAL':
+    fit = getattr(cam, "sensor_fit", 'AUTO')
+    if scene is None:
+        scene = bpy.context.scene
+    rx = scene.render.resolution_x * getattr(scene.render, "pixel_aspect_x", 1.0)
+    ry = scene.render.resolution_y * getattr(scene.render, "pixel_aspect_y", 1.0)
+    aspect = (rx / ry) if ry else (16.0 / 9.0)
+    if fit == 'VERTICAL' or (fit == 'AUTO' and aspect < 1.0):
         h = 2.0 * distance * math.tan(angle / 2.0)
-        w = h * sensor_w / sensor_h
-    else:  # AUTO / HORIZONTAL
+        w = h * aspect
+    else:  # HORIZONTAL, 或 AUTO 且横向画幅
         w = 2.0 * distance * math.tan(angle / 2.0)
-        h = w * sensor_h / sensor_w
+        h = w / aspect
     return w, h
 
 
