@@ -58,13 +58,6 @@ jobs:
           B=~/blender/blender-5.2.1-linux-x64/blender
           $B --command extension validate "dist/alpha_sequence_importer-${{ steps.build.outputs.version }}.zip"
 
-      - name: Upload zips as artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpha_sequence_importer-${{ steps.build.outputs.version }}
-          path: dist/*.zip
-          if-no-files-found: error
-
       - name: Publish GitHub Release
         if: steps.build.outputs.release == 'true'
         env:

@@ -121,8 +121,8 @@ python tools/build.py
 python tools/verify_dist.py dist
 ```
 
-Automated packaging (GitHub Actions, `.github/workflows/build.yml`): every push to `main` builds and validates both zips and uploads them as the `alpha_sequence_importer-<version>` artifact; pushing a `v*` tag (matching `blender_manifest.toml` / `bl_info` version) additionally publishes a GitHub Release with both zips attached. `ci.yml` runs the render-verified test suite on Blender 4.5.13 and 5.2.1.
-自动打包：推送到 `main` 即构建并校验两个 zip 并上传为 Actions 产物；推送与版本号一致的 `v*` 标签会自动创建 Release 并附上两个可安装 zip。
+Automated packaging (GitHub Actions, `.github/workflows/build.yml`): every push to `main` builds and validates both zip layouts without publishing anything; pushing a `v*` tag (matching `blender_manifest.toml` / `bl_info` version) builds, validates and publishes a GitHub Release with both installable zips attached. `ci.yml` runs the render-verified test suite on Blender 4.5.13 and 5.2.1.
+自动打包：推送到 `main` 只构建并校验两个 zip（不发布）；推送与版本号一致的 `v*` 标签会自动创建 Release 并附上两个可安装 zip。
 
 See [docs/development.md](docs/development.md) for architecture notes and the bug field-guide.
 

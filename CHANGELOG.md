@@ -16,7 +16,7 @@ Bug-fix release; full test suite 30/30 on Blender 4.5.13 LTS and 5.2.1 LTS.
 - Fix ProRes 4444 with ffprobe present being labelled as generic `PRORES`.
 - Fix `tests/assets_gen.py` on Blender 5.2 (`file_format='FFMPEG'` requires `media_type='VIDEO'` first).
 - Build: `tools/build.py` now enforces matching versions between `bl_info` and `blender_manifest.toml`; add `tools/verify_dist.py` to check both zip layouts.
-- CI: automated build workflow (GitHub Actions) validates the extension manifest with Blender 5.2.1, uploads both zips as artifacts on every push, and publishes a GitHub Release with both zips attached on `v*` tags.
+- CI: automated build workflow (GitHub Actions) builds and validates both zips on every push, and publishes a GitHub Release with both zips attached on `v*` tags.
 
 ## 1.0.0 — 2026-09-14
 
